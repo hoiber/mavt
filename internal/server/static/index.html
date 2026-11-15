@@ -145,32 +145,6 @@
 
                         <div class="border-t border-zinc-100 dark:border-zinc-800 my-1"></div>
 
-                        <button
-                            @click="exportBackup(); menuOpen = false"
-                            :disabled="exportLoading"
-                            class="w-full px-3 py-2 text-left text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2.5 transition-colors"
-                        >
-                            <svg class="w-4 h-4" :class="{ 'animate-spin': exportLoading }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
-                            </svg>
-                            <span x-text="exportLoading ? 'Exporting...' : 'Export Backup'"></span>
-                        </button>
-
-                        <label class="w-full px-3 py-2 text-left text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 flex items-center gap-2.5 transition-colors cursor-pointer">
-                            <input
-                                type="file"
-                                accept=".zip,application/zip,application/x-zip-compressed"
-                                @change="importBackup($event); menuOpen = false"
-                                class="hidden"
-                            >
-                            <svg class="w-4 h-4" :class="{ 'animate-spin': importLoading }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
-                            </svg>
-                            <span x-text="importLoading ? 'Importing...' : 'Import Backup'"></span>
-                        </label>
-
-                        <div class="border-t border-zinc-100 dark:border-zinc-800 my-1"></div>
-
                         <a
                             href="https://github.com/hoiber/mavt"
                             target="_blank"
@@ -552,8 +526,6 @@
                 searchLoading: false,
                 appsLoading: true,
                 updatesLoading: true,
-                exportLoading: false,
-                importLoading: false,
                 lastSyncTime: null,
                 lastSyncedText: 'Loading...',
                 lastKnownUpdate: null,
@@ -772,65 +744,6 @@
                 getAppIcon(bundleId) {
                     const app = this.apps.find(a => a.bundle_id === bundleId);
                     return app?.artwork_url || 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 fill=%27%23cbd5e1%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z%27/%3E%3C/svg%3E';
-                },
-
-                async exportBackup() {
-                    this.exportLoading = true;
-                    try {
-                        const response = await fetch('/api/export');
-                        if (!response.ok) {
-                            throw new Error('Export failed');
-                        }
-
-                        const blob = await response.blob();
-                        const url = window.URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = response.headers.get('Content-Disposition')?.split('filename=')[1] || 'mavt-backup.zip';
-                        document.body.appendChild(a);
-                        a.click();
-                        window.URL.revokeObjectURL(url);
-                        document.body.removeChild(a);
-
-                        this.showToast('Backup exported successfully', 'success');
-                    } catch (error) {
-                        this.showToast('Failed to export backup: ' + error.message, 'error');
-                    } finally {
-                        this.exportLoading = false;
-                    }
-                },
-
-                async importBackup(event) {
-                    const file = event.target.files[0];
-                    if (!file) return;
-
-                    this.importLoading = true;
-                    try {
-                        const formData = new FormData();
-                        formData.append('backup', file);
-
-                        const response = await fetch('/api/import', {
-                            method: 'POST',
-                            body: formData
-                        });
-
-                        if (!response.ok) {
-                            const error = await response.text();
-                            throw new Error(error || 'Import failed');
-                        }
-
-                        const result = await response.json();
-                        this.showToast(`Backup imported successfully (${result.app_count} apps)`, 'success');
-
-                        // Refresh data after import
-                        await this.refreshData();
-                    } catch (error) {
-                        this.showToast('Failed to import backup: ' + error.message, 'error');
-                    } finally {
-                        this.importLoading = false;
-                        // Reset file input
-                        event.target.value = '';
-                    }
                 },
 
                 showToast(message, type = 'info') {

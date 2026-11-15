@@ -18,7 +18,6 @@ go run ./cmd/mavt -daemon          # daemon + web UI on :8080
 go run ./cmd/mavt -add com.apple.Music
 go run ./cmd/mavt -check           # check all tracked apps once
 go run ./cmd/mavt -list | -updates <bundleID> | -recent 24h | -version
-go run ./cmd/mavt -export backup.zip | -import backup.zip
 go run ./cmd/mavt                  # no flag: seed apps from MAVT_APPS, then check once
 
 docker build -t mavt:latest .      # build-args GIT_COMMIT / BUILD_DATE feed version ldflags
@@ -35,13 +34,12 @@ Wiring happens in `cmd/mavt/main.go`: `config.Load()` → `storage.NewStorage` �
 - **storage** is a JSON-file store under `MAVT_DATA_DIR`: `apps/<bundleID>.json` (single `AppInfo`) and `updates/<bundleID>.json` (append-only `[]VersionUpdate`, rewritten in full on each append). One `sync.RWMutex` guards everything. Which apps are "tracked" is simply which files exist in `apps/` — there is no separate list.
 - **appstore** wraps `itunes.apple.com/lookup` and `/search`; every call uses the configured `MAVT_COUNTRY` (default `AU`), so versions/release notes are region-specific.
 - **server** registers handlers on a `http.ServeMux` in `server.go`. The entire web UI is a single file, `internal/server/static/index.html`, embedded with `//go:embed` — UI changes require a rebuild. `/api/track` accepts both POST (add) and DELETE (remove app + history). Each handler checks `r.Method` manually.
-- **backup** implements ZIP export/import of the data dir, with path-traversal checks and zip-bomb limits (50MB total, 5MB/file, 2000 files).
 - **config** reads `MAVT_*` env vars only (no config file); validation requires check interval ≥ 1m and a valid log level. Invalid durations/ints silently fall back to defaults.
-- **pkg/models** holds the shared `AppInfo` / `VersionUpdate` structs, which double as the on-disk JSON schema — renaming fields breaks existing data files and backups.
+- **pkg/models** holds the shared `AppInfo` / `VersionUpdate` structs, which double as the on-disk JSON schema — renaming fields breaks existing data files.
 
 ### Gotchas
 
-- `MAVT_APPS` is only applied in the no-flag default mode. `-daemon` and `-check` do **not** seed apps from it; in daemon mode apps are added via the web UI, `POST /api/track`, `-add`, or `-import`.
+- `MAVT_APPS` is only applied in the no-flag default mode. `-daemon` and `-check` do **not** seed apps from it; in daemon mode apps are added via the web UI, `POST /api/track`, or `-add`.
 - `MAVT_ENVIRONMENT=staging` makes the UI footer show a commit badge; it is not listed in `.env.example`.
 - The Dockerfile cross-compiles via BuildKit's `TARGETOS`/`TARGETARCH`; keep the builder image's Go version in sync with `go.mod`.
 
